@@ -6,6 +6,177 @@ import time
 from src.deteccion_manos import HandTrackerOptimized
 from src.reproductor_notas import SoundPlayer
 
+# ========== FUNCIONES AUXILIARES PARA CONSTRUCCIÓN DE HTML ==========
+
+def build_completion_html(song_length: int, is_custom: bool) -> str:
+    """
+    Genera HTML de finalización sin errores de interpolación.
+    
+    Args:
+        song_length: Número total de notas de la canción
+        is_custom: Si es una canción personalizada (MIDI)
+    
+    Returns:
+        String HTML completo y seguro
+    """
+    custom_badge = ""
+    if is_custom:
+        custom_badge = '<div style="margin-top: 5px; font-size: 0.8rem;">🎹 Canción personalizada dominada</div>'
+    
+    html = (
+        f"<div class='tutor-bar' style='background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: 3px solid gold;'>"
+        f"<div style='font-size: 2.5rem; margin-right: 15px;'>🏆</div>"
+        f"<div style='display: flex; flex-direction: column; align-items: flex-start;'>"
+        f"<span style='font-size: 1.4rem; font-weight: bold;'>¡Canción Completada!</span>"
+        f"<span style='font-size: 0.9rem; opacity: 0.9;'>Tocaste {song_length} notas perfectamente</span>"
+        f"{custom_badge}"
+        f"</div>"
+        f"</div>"
+    )
+    return html
+
+
+def build_note_train_html(
+    target_notes: list,
+    current_idx: int,
+    feedback_status: str,
+    window_before: int = 2,
+    window_after: int = 6
+) -> str:
+    """
+    Construye el HTML de la barra de notas con ventana deslizante.
+    
+    Args:
+        target_notes: Lista completa de notas de la canción
+        current_idx: Índice de la nota actual
+        feedback_status: Estado del feedback ('waiting', 'success', 'retry')
+        window_before: Notas completadas visibles antes de la actual
+        window_after: Notas futuras visibles después de la actual
+    
+    Returns:
+        String HTML del tren de notas
+    """
+    start_idx = max(0, current_idx - window_before)
+    end_idx = min(len(target_notes), current_idx + window_after)
+    
+    render_notes = target_notes[start_idx:end_idx]
+    notes_items = []
+    
+    # Indicador de inicio si hay notas antes
+    if start_idx > 0:
+        notes_items.append("<div class='tutor-note-item tutor-note-locked'><span style='font-size: 1.2rem;'>...</span></div>")
+    
+    # Generar cada nota
+    for i, note in enumerate(render_notes):
+        real_idx = start_idx + i
+        state_class = ""
+        icon = ""
+        
+        if real_idx < current_idx:
+            state_class = "tutor-note-completed"
+            icon = "✔"
+        elif real_idx == current_idx:
+            if feedback_status == "retry":
+                state_class = "tutor-note-active tutor-note-error"
+            elif feedback_status == "success":
+                state_class = "tutor-note-completed"
+            else:
+                state_class = "tutor-note-active"
+            icon = "👇"
+        else:
+            state_class = "tutor-note-locked"
+            icon = "•"
+        
+        notes_items.append(
+            f"<div class='tutor-note-item {state_class}'>"
+            f"<span style='font-size: 0.8rem;'>{icon}</span>"
+            f"<span style='font-size: 1.2rem;'>{note}</span>"
+            f"</div>"
+        )
+    
+    # Indicador de fin si hay más notas
+    if end_idx < len(target_notes):
+        notes_items.append("<div class='tutor-note-item tutor-note-locked'><span style='font-size: 1.2rem;'>...</span></div>")
+    
+    # Unir items
+    notes_html = f"<div class='tutor-bar'>{''.join(notes_items)}</div>"
+    return notes_html
+
+
+def build_progress_bar_html(current_idx: int, total_notes: int) -> str:
+    """
+    Construye la barra de progreso para canciones largas.
+    
+    Args:
+        current_idx: Índice actual
+        total_notes: Total de notas
+    
+    Returns:
+        String HTML de la barra de progreso o string vacío si no aplica
+    """
+    if total_notes <= 20:
+        return ""
+    
+    progress_pct = int((current_idx / total_notes) * 100)
+    html = f"""<div style='width: 100%; max-width: 400px; margin: 10px auto; text-align: center;'>
+    <div style='background: #2c2c3e; height: 8px; border-radius: 10px; overflow: hidden;'>
+        <div style='background: linear-gradient(90deg, #3498db, #2ecc71); width: {progress_pct}%; height: 100%; transition: width 0.3s ease;'></div>
+    </div>
+    <span style='color: #aaa; font-size: 0.75rem; margin-top: 5px; display: block;'>
+        Progreso: {current_idx}/{total_notes} notas ({progress_pct}%)
+    </span>
+</div>"""
+    return html
+
+
+def build_feedback_message_html(feedback_status: str, target_note: str) -> str:
+    """
+    Construye el mensaje de feedback según el estado.
+    
+    Args:
+        feedback_status: Estado actual ('waiting', 'success', 'retry')
+        target_note: Nota objetivo actual
+    
+    Returns:
+        String HTML del mensaje de feedback
+    """
+    if feedback_status == "retry":
+        return f"<div style='text-align: center; color: #e74c3c; font-weight: bold; margin-bottom: 5px; height: 20px;'>❌ ¡Ups! Intenta con {target_note}</div>"
+    elif feedback_status == "success":
+        return "<div style='text-align: center; color: #2ecc71; font-weight: bold; margin-bottom: 5px; height: 20px;'>✨ ¡Correcto!</div>"
+    else:
+        return "<div style='text-align: center; color: #aaa; margin-bottom: 5px; height: 20px;'>Toca la nota resaltada</div>"
+
+def render_tutor_ui(tutor_placeholder, cancion, target_notes, current_idx, feedback_status, active_notes):
+    """
+    Gestiona el renderizado completo de la UI del tutor.
+    Garantiza que el HTML sea válido y evita múltiples concatenaciones manuales.
+    """
+    # 1. Verificar si la canción terminó
+    if current_idx >= len(target_notes):
+        is_custom = cancion.startswith("🎼 ")
+        html = build_completion_html(len(target_notes), is_custom)
+        tutor_placeholder.markdown(html, unsafe_allow_html=True)
+        return
+
+    # 2. Construir componentes para el estado actual
+    target_note = target_notes[current_idx]
+    
+    # Tren de notas (Sliding Window)
+    notes_html = build_note_train_html(target_notes, current_idx, feedback_status)
+    
+    # Barra de progreso (para canciones largas)
+    progress_html = build_progress_bar_html(current_idx, len(target_notes))
+    
+    # Mensaje de feedback
+    feedback_html = build_feedback_message_html(feedback_status, target_note)
+    
+    # Renderizar todo junto
+    final_html = f"{notes_html}{progress_html}{feedback_html}"
+    tutor_placeholder.markdown(final_html, unsafe_allow_html=True)
+
+# ========== FIN DE FUNCIONES AUXILIARES ==========
+
 st.set_page_config(
     page_title="Piano Virtual Pro",
     page_icon="🎹",
@@ -21,7 +192,6 @@ st.markdown("""
     .stApp { 
         min-height: 100vh;
         background-color: #0e1117;
-}
     }
     
     /* Contenedor principal - flujo normal */
@@ -146,6 +316,14 @@ if "feedback_status" not in st.session_state:
     st.session_state.feedback_status = "waiting" # waiting, success, retry
 if "last_success_time" not in st.session_state:
     st.session_state.last_success_time = 0
+if "custom_song" not in st.session_state:
+    st.session_state.custom_song = None
+if "custom_song_name" not in st.session_state:
+    st.session_state.custom_song_name = ""
+if "last_rendered_idx" not in st.session_state:
+    st.session_state.last_rendered_idx = -1
+if "last_feedback_status" not in st.session_state:
+    st.session_state.last_feedback_status = ""
 
 
 with st.sidebar:
@@ -180,9 +358,92 @@ with st.sidebar:
     
     st.divider()
     
+    # Sección de carga MIDI
+    st.subheader("🎹 Canciones Personalizadas")
+    
+    uploaded_midi = st.file_uploader(
+        "Cargar archivo MIDI",
+        type=['mid', 'midi'],
+        help="⚖️ Asegúrate de tener los derechos necesarios para usar este archivo"
+    )
+    
+    if uploaded_midi is not None:
+        import tempfile
+        import os
+        from src.midi_loader import load_song_from_midi, get_midi_track_info
+        
+        # Guardar temporalmente el archivo
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.mid') as tmp_file:
+            tmp_file.write(uploaded_midi.read())
+            tmp_path = tmp_file.name
+        
+        try:
+            # Obtener información de tracks
+            track_info = get_midi_track_info(tmp_path)
+            
+            # Mostrar selector si hay múltiples tracks con notas
+            track_idx = 0
+            if len(track_info) > 1:
+                track_options = [
+                    f"Track {info['track_index']}: {info['name']} ({info['note_count']} notas, {info['note_range_str']})"
+                    for info in track_info
+                ]
+                selected = st.selectbox("Selecciona el track:", track_options, key="track_selector")
+                track_idx = int(selected.split(":")[0].replace("Track ", ""))
+            elif len(track_info) == 1:
+                track_idx = track_info[0]['track_index']
+                st.info(f"📝 Track detectado: {track_info[0]['name']} ({track_info[0]['note_count']} notas)")
+            
+            # Botón para cargar la canción
+            if st.button("✅ Usar esta canción", type="primary", key="load_midi_btn"):
+                # Cargar notas del MIDI con filtro del rango del piano
+                midi_notes = load_song_from_midi(tmp_path, track_idx, filter_range=NOTES)
+                
+                if len(midi_notes) > 0:
+                    st.session_state.custom_song = midi_notes
+                    st.session_state.custom_song_name = uploaded_midi.name
+                    st.success(f"✅ Cargadas {len(midi_notes)} notas de {uploaded_midi.name}")
+                    
+                    # Resetear tutor
+                    st.session_state.current_note_idx = 0
+                    st.session_state.feedback_status = "waiting"
+                    st.rerun()
+                else:
+                    st.error("❌ No se encontraron notas válidas en el rango del piano (C4-E5)")
+        
+        finally:
+            # Limpiar archivo temporal
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+    
+    # Mostrar información de canción cargada
+    if st.session_state.custom_song is not None and len(st.session_state.custom_song) > 0:
+        st.markdown("---")
+        st.markdown(f"**📀 Canción cargada:** {st.session_state.custom_song_name}")
+        st.caption(f"Total: {len(st.session_state.custom_song)} notas")
+        preview = " → ".join(st.session_state.custom_song[:10])
+        if len(st.session_state.custom_song) > 10:
+            preview += " → ..."
+        st.caption(f"Vista previa: {preview}")
+        
+        # Botón para limpiar canción personalizada
+        if st.button("🗑️ Limpiar canción", key="clear_midi_btn"):
+            st.session_state.custom_song = None
+            st.session_state.custom_song_name = ""
+            st.session_state.current_note_idx = 0
+            st.rerun()
+    
+    st.divider()
+    
     # Sección de Sinfonías
     st.subheader("🎼 Partituras Rápidas")
-    cancion = st.selectbox("Elige una canción para practicar:", list(SONGS.keys()))
+    
+    # Combinar canciones predefinidas con personalizadas
+    available_songs = list(SONGS.keys())
+    if st.session_state.custom_song is not None and len(st.session_state.custom_song) > 0:
+        available_songs.insert(0, "🎼 " + st.session_state.custom_song_name)
+    
+    cancion = st.selectbox("Elige una canción para practicar:", available_songs)
 
     # Mostrar partitura solo si NO estamos en modo tutor (para evitar redundancia)
     if not st.session_state.tutor_mode:
@@ -199,12 +460,14 @@ with st.sidebar:
 
 
 # 4. ÁREA PRINCIPAL (VIDEO Y FEEDBACK)
-st.title("Sistema de Piano Virtual por Visión")
+st.title("Sistema de Piano Virtual")
 
 tutor_placeholder = st.empty()
 
-# Layout simplificado: Solo Frame de Video (sin columnas laterales)
-frame_placeholder = st.empty()
+# Layout de Video Centrado y Ajustado
+_, col_cam, _ = st.columns([1, 8, 1])  # Aumentamos ancho de la columna central (video más grande)
+with col_cam:
+    frame_placeholder = st.empty()
 
 
 # 5. INICIALIZACIÓN DE PROCESAMIENTO
@@ -276,92 +539,48 @@ if st.session_state.run:
             # Frente
             cv2.putText(frame, texto, pos_texto, cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
 
-        # === LÓGICA DEL TUTOR ===
+        # === LÓGICA DEL TUTOR (Refactorizada y Optimizada) ===
         if st.session_state.tutor_mode:
-            target_notes = SONGS[cancion]
+            target_notes = st.session_state.custom_song if cancion.startswith("🎼 ") else SONGS.get(cancion, [])
             
-            # Verificar si ya terminamos la canción
-            if st.session_state.current_note_idx >= len(target_notes):
-                tutor_placeholder.markdown("""
-                <div class='tutor-bar' style="background-color: #f1c40f; color: black; border: 2px solid #fff;">
-                    <span class='tutor-note'>🏆</span>
-                    <span class='tutor-msg'>¡Canción Completada! Selecciona otra.</span>
-                </div>
-                """, unsafe_allow_html=True)
-            else:
-                target_note = target_notes[st.session_state.current_note_idx]
-                
-                # Manejo de tiempos y estados
-                if st.session_state.feedback_status == "success":
-                    if time.time() - st.session_state.last_success_time > 1.0:
-                        st.session_state.feedback_status = "waiting"
-                        st.session_state.current_note_idx += 1
-                
-                elif st.session_state.feedback_status != "success":
-                   if target_note in active_notes:
-                       st.session_state.feedback_status = "success"
-                       st.session_state.last_success_time = time.time()
-                   elif len(active_notes) > 0:
-                       st.session_state.feedback_status = "retry"
-                
-                # Renderizar UI del Tutor (Tren de Notas)
-                # Construir HTML con VENTANA DESLIZANTE (Sliding Window)
-                # Mostrar solo un rango de notas alrededor de la actual para evitar sobrecarga y scroll vertical
-                window_size_before = 2
-                window_size_after = 6
-                
-                start_idx = max(0, st.session_state.current_note_idx - window_size_before)
-                end_idx = min(len(target_notes), st.session_state.current_note_idx + window_size_after)
-                
-                render_notes = target_notes[start_idx:end_idx]
-                
-                notes_items = []
-                
-                # Indicador de inicio si hay notas antes
-                if start_idx > 0:
-                     notes_items.append("<div class='tutor-note-item tutor-note-locked'><span style='font-size: 1.2rem;'>...</span></div>")
-
-                for i, note in enumerate(render_notes):
-                    real_idx = start_idx + i
-                    state_class = ""
-                    icon = ""
+            if target_notes:
+                # 1. Lógica de avance de estado (independiente del render)
+                if st.session_state.current_note_idx < len(target_notes):
+                    target_note = target_notes[st.session_state.current_note_idx]
                     
-                    if real_idx < st.session_state.current_note_idx:
-                        state_class = "tutor-note-completed"
-                        icon = "✔"
-                    elif real_idx == st.session_state.current_note_idx:
-                        if st.session_state.feedback_status == "retry":
-                            state_class = "tutor-note-active tutor-note-error"
-                        elif st.session_state.feedback_status == "success":
-                             state_class = "tutor-note-completed"
-                        else:
-                            state_class = "tutor-note-active"
-                        icon = "👇"
-                    else:
-                        state_class = "tutor-note-locked"
-                        icon = "•"
+                    if st.session_state.feedback_status == "success":
+                        if time.time() - st.session_state.last_success_time > 1.0:
+                            st.session_state.feedback_status = "waiting"
+                            st.session_state.current_note_idx += 1
+                    
+                    elif st.session_state.feedback_status != "success":
+                        if target_note in active_notes:
+                            st.session_state.feedback_status = "success"
+                            st.session_state.last_success_time = time.time()
+                        elif len(active_notes) > 0:
+                            st.session_state.feedback_status = "retry"
 
-                    notes_items.append(f"<div class='tutor-note-item {state_class}'><span style='font-size: 0.8rem;'>{icon}</span><span style='font-size: 1.2rem;'>{note}</span></div>")
-
-                # Indicador de fin si hay más notas
-                if end_idx < len(target_notes):
-                     notes_items.append("<div class='tutor-note-item tutor-note-locked'><span style='font-size: 1.2rem;'>...</span></div>")
-
-                # Unir items y cerrar contenedor
-                notes_html = f"<div class='tutor-bar'>{''.join(notes_items)}</div>"
-                
-                if st.session_state.feedback_status == "retry":
-                    sub_msg = f"<div style='text-align: center; color: #e74c3c; font-weight: bold; margin-bottom: 5px; height: 20px;'>❌ ¡Ups! Intenta con {target_note}</div>"
-                elif st.session_state.feedback_status == "success":
-                    sub_msg = f"<div style='text-align: center; color: #2ecc71; font-weight: bold; margin-bottom: 5px; height: 20px;'>✨ ¡Correcto!</div>" 
-                else:
-                     sub_msg = f"<div style='text-align: center; color: #aaa; margin-bottom: 5px; height: 20px;'>Toca la nota resaltada</div>"
-
-                # Usar unsafe_allow_html=True explícitamente y asegurarse de que sea una cadena limpia
-                final_html = f"{notes_html}{sub_msg}"
-                tutor_placeholder.markdown(final_html, unsafe_allow_html=True)
+                # 2. Renderizado condicional: Solo si cambió el índice o el estado del feedback
+                # Esto evita regenerar el DOM de Streamlit en cada frame (30fps -> 1fps aprox)
+                current_state_key = f"{st.session_state.current_note_idx}_{st.session_state.feedback_status}"
+                if current_state_key != getattr(st.session_state, "last_tutor_state", ""):
+                    render_tutor_ui(
+                        tutor_placeholder, 
+                        cancion, 
+                        target_notes, 
+                        st.session_state.current_note_idx, 
+                        st.session_state.feedback_status,
+                        active_notes
+                    )
+                    st.session_state.last_tutor_state = current_state_key
         else:
-             tutor_placeholder.empty()
+            if getattr(st.session_state, "tutor_was_on", False):
+                tutor_placeholder.empty()
+                st.session_state.tutor_was_on = False
+            st.session_state.last_tutor_state = ""
+        
+        if st.session_state.tutor_mode:
+            st.session_state.tutor_was_on = True
         # === FIN LÓGICA TUTOR ===
 
         # Línea de guía
