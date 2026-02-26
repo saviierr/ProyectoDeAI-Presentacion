@@ -1,0 +1,169 @@
+{
+  "users": {
+    "e7de33be-fc52-42fe-88fd-2e9fe4abe9e1": {
+      "profile": {
+        "name": "Savier",
+        "created_at": "2026-02-17T14:40:56.683549"
+      },
+      "stats": {
+        "total_sessions": 1,
+        "global_accuracy": 41.67,
+        "level": "Principiante"
+      },
+      "history": [
+        {
+          "session_id": "sess_1771357786",
+          "timestamp": "2026-02-17T14:49:46.773536",
+          "song_title": "Himno a la Alegr\u00eda",
+          "metrics": {
+            "score": 41,
+            "accuracy_percent": 41.67,
+            "total_notes": 12,
+            "hits_first_try": 5,
+            "total_misses": 7,
+            "duration_seconds": 25.13
+          },
+          "is_completed": true
+        }
+      ]
+    },
+    "12b14a91-57a1-4f73-9e0b-8e1847376360": {
+      "profile": {
+        "name": "Maria",
+        "created_at": "2026-02-20T19:42:19.684309"
+      },
+      "stats": {
+        "total_sessions": 3,
+        "global_accuracy": 85.5,
+        "level": "Intermedio"
+      },
+      "history": [
+        {
+          "session_id": "sess_2001",
+          "timestamp": "2026-02-23T19:42:19.684309",
+          "song_title": "Estrellita",
+          "metrics": {
+            "score": 88,
+            "accuracy_percent": 88.0,
+            "total_notes": 11,
+            "hits_first_try": 9,
+            "total_misses": 2,
+            "duration_seconds": 18.5
+          },
+          "is_completed": true
+        },
+        {
+          "session_id": "sess_2002",
+          "timestamp": "2026-02-24T19:42:19.684309",
+          "song_title": "Himno a la Alegr\u00eda",
+          "metrics": {
+            "score": 75,
+            "accuracy_percent": 75.0,
+            "total_notes": 12,
+            "hits_first_try": 9,
+            "total_misses": 4,
+            "duration_seconds": 22.0
+          },
+          "is_completed": true
+        },
+        {
+          "session_id": "sess_2003",
+          "timestamp": "2026-02-25T19:42:19.684309",
+          "song_title": "Escala B\u00e1sica",
+          "metrics": {
+            "score": 93,
+            "accuracy_percent": 93.5,
+            "total_notes": 10,
+            "hits_first_try": 9,
+            "total_misses": 1,
+            "duration_seconds": 15.2
+          },
+          "is_completed": true
+        }
+      ]
+    },
+    "c9b6172e-0ea5-4d10-8112-812391ecab80": {
+      "profile": {
+        "name": "Juan",
+        "created_at": "2026-02-10T19:42:19.684309"
+      },
+      "stats": {
+        "total_sessions": 5,
+        "global_accuracy": 94.2,
+        "level": "Experto"
+      },
+      "history": [
+        {
+          "session_id": "sess_3001",
+          "timestamp": "2026-02-15T19:42:19.684309",
+          "song_title": "Melod\u00eda Zen",
+          "metrics": {
+            "score": 95,
+            "accuracy_percent": 95.0,
+            "total_notes": 9,
+            "hits_first_try": 8,
+            "total_misses": 1,
+            "duration_seconds": 14.0
+          },
+          "is_completed": true
+        },
+        {
+          "session_id": "sess_3002",
+          "timestamp": "2026-02-17T19:42:19.684309",
+          "song_title": "Jingle Bells",
+          "metrics": {
+            "score": 90,
+            "accuracy_percent": 90.9,
+            "total_notes": 11,
+            "hits_first_try": 10,
+            "total_misses": 1,
+            "duration_seconds": 12.5
+          },
+          "is_completed": true
+        },
+        {
+          "session_id": "sess_3003",
+          "timestamp": "2026-02-20T19:42:19.684309",
+          "song_title": "Himno a la Alegr\u00eda",
+          "metrics": {
+            "score": 100,
+            "accuracy_percent": 100.0,
+            "total_notes": 12,
+            "hits_first_try": 12,
+            "total_misses": 0,
+            "duration_seconds": 18.0
+          },
+          "is_completed": true
+        },
+        {
+          "session_id": "sess_3004",
+          "timestamp": "2026-02-23T19:42:19.684309",
+          "song_title": "Estrellita",
+          "metrics": {
+            "score": 90,
+            "accuracy_percent": 90.0,
+            "total_notes": 11,
+            "hits_first_try": 10,
+            "total_misses": 1,
+            "duration_seconds": 11.2
+          },
+          "is_completed": true
+        },
+        {
+          "session_id": "sess_3005",
+          "timestamp": "2026-02-25T19:42:19.684309",
+          "song_title": "Melod\u00eda Zen",
+          "metrics": {
+            "score": 95,
+            "accuracy_percent": 95.1,
+            "total_notes": 9,
+            "hits_first_try": 8,
+            "total_misses": 0,
+            "duration_seconds": 10.5
+          },
+          "is_completed": true
+        }
+      ]
+    }
+  }
+}
